@@ -1631,6 +1631,16 @@ class MainViewModel(
         overrideGithubRepo: String = ""
     ) {
         val repoToCheck = overrideGithubRepo.trim().ifBlank { center.githubUpdateRepo.trim() }
+        _isCheckingUpdate.value = true
+        val renderResult = AppUpdateChecker.checkRenderLatestRelease(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
+        _isCheckingUpdate.value = false
+        renderResult.onSuccess { info ->
+            if (info.hasUpdate) {
+                _availableUpdate.value = info
+                if (manual) _snackbarMessage.value = "Yangi versiya topildi: " + info.latestVersionName
+            } else if (manual) _snackbarMessage.value = "Sizda eng so'nggi versiya (v" + BuildConfig.VERSION_NAME + ") o'rnatilgan."
+            return
+        }
         val centerUpdate = AppUpdateChecker.resolveCenterUpdate(
             center = center,
             currentCode = BuildConfig.VERSION_CODE,
