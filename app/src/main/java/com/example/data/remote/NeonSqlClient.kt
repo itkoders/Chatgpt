@@ -99,8 +99,10 @@ class NeonSqlClient(
                 }
             }
         }
+        // Normalize escaped PostgreSQL placeholders from Kotlin raw SQL strings.
+        val executableSql = sql.replace("\\$", "$")
         val payload = JSONObject().apply {
-            put("query", sql)
+            put("query", executableSql)
             put("params", paramsArray)
         }.toString()
 
