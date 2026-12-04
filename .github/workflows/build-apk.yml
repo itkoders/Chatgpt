@@ -125,12 +125,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release (for v* tags or manual release_tag)
-        if: steps.app_version.outputs.tag != ''
+        if: github.ref == 'refs/heads/main' || steps.app_version.outputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.app_version.outputs.tag }}
           RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
+          TAG="${TAG:-v1.0.${GITHUB_RUN_NUMBER}}"
           NOTES="${RELEASE_NOTES:-Ta'lim Nazorati $TAG yangilanishi.}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" talim-nazorati.apk --clobber
