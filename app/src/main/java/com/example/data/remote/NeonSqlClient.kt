@@ -74,6 +74,7 @@ class NeonSqlClient(
         if (schemaInitialized) return
         schemaMutex.withLock {
             if (schemaInitialized) return
+            executeRaw("CREATE SCHEMA IF NOT EXISTS manfi", emptyList())
             for (ddl in SCHEMA_STATEMENTS) {
                 executeRaw(ddl, emptyList())
             }
@@ -100,7 +101,14 @@ class NeonSqlClient(
             }
         }
         // Normalize escaped PostgreSQL placeholders from Kotlin raw SQL strings.
-        val executableSql = sql.replace("\\$", "$")
+        val normalizedSql = sql.replace("\\$", "$")
+        // The app's denormalized schema lives in Neon schema "manfi".
+        // The public schema contains a different relational model with incompatible columns.
+        val tableNames = "centers|admin_portals|teachers|study_groups|students|attendance_records|homework_records|assessment_tests|test_attempts|payment_records|notification_records|parent_portals"
+        val tablePattern = Regex("(?i)\\b(FROM|JOIN|UPDATE|INTO)\\s+($tableNames)\\b")
+        val executableSql = tablePattern.replace(normalizedSql) { match ->
+            "${match.groupValues[1]} manfi.${match.groupValues[2]}"
+        }
         val payload = JSONObject().apply {
             put("query", executableSql)
             put("params", paramsArray)
@@ -199,7 +207,7 @@ class NeonSqlClient(
 
         private val SCHEMA_STATEMENTS = listOf(
             """
-            CREATE TABLE IF NOT EXISTS centers (
+            CREATE TABLE IF NOT EXISTS manfi.centers (
                 id TEXT PRIMARY KEY,
                 owner_uid TEXT NOT NULL DEFAULT '',
                 name TEXT NOT NULL DEFAULT 'Ta''lim Nazorati Markazi',
@@ -223,7 +231,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS admin_portals (
+            CREATE TABLE IF NOT EXISTS manfi.admin_portals (
                 admin_key TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 center_name TEXT NOT NULL DEFAULT '',
@@ -235,7 +243,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS teachers (
+            CREATE TABLE IF NOT EXISTS manfi.teachers (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -261,7 +269,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS study_groups (
+            CREATE TABLE IF NOT EXISTS manfi.study_groups (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -279,7 +287,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS students (
+            CREATE TABLE IF NOT EXISTS manfi.students (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -303,7 +311,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS attendance_records (
+            CREATE TABLE IF NOT EXISTS manfi.attendance_records (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -321,7 +329,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS homework_records (
+            CREATE TABLE IF NOT EXISTS manfi.homework_records (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -341,7 +349,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS assessment_tests (
+            CREATE TABLE IF NOT EXISTS manfi.assessment_tests (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -360,7 +368,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS test_attempts (
+            CREATE TABLE IF NOT EXISTS manfi.test_attempts (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -387,7 +395,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS payment_records (
+            CREATE TABLE IF NOT EXISTS manfi.payment_records (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -409,7 +417,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS notification_records (
+            CREATE TABLE IF NOT EXISTS manfi.notification_records (
                 id TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL,
                 owner_uid TEXT NOT NULL DEFAULT '',
@@ -428,7 +436,7 @@ class NeonSqlClient(
             )
             """.trimIndent(),
             """
-            CREATE TABLE IF NOT EXISTS parent_portals (
+            CREATE TABLE IF NOT EXISTS manfi.parent_portals (
                 portal_key TEXT PRIMARY KEY,
                 center_id TEXT NOT NULL DEFAULT '',
                 center_name TEXT NOT NULL DEFAULT '',
@@ -466,17 +474,17 @@ class NeonSqlClient(
                 updated_at_epoch BIGINT NOT NULL DEFAULT 0
             )
             """.trimIndent(),
-            "CREATE INDEX IF NOT EXISTS idx_teachers_center ON teachers (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_teachers_invite ON teachers (invite_key)",
-            "CREATE INDEX IF NOT EXISTS idx_groups_center ON study_groups (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_students_center ON students (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_students_portal ON students (portal_key)",
-            "CREATE INDEX IF NOT EXISTS idx_attendance_center ON attendance_records (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_homework_center ON homework_records (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_tests_center ON assessment_tests (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_attempts_center ON test_attempts (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_payments_center ON payment_records (center_id)",
-            "CREATE INDEX IF NOT EXISTS idx_notifications_center ON notification_records (center_id)"
+            "CREATE INDEX IF NOT EXISTS idx_teachers_center ON manfi.teachers (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_teachers_invite ON manfi.teachers (invite_key)",
+            "CREATE INDEX IF NOT EXISTS idx_groups_center ON manfi.study_groups (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_students_center ON manfi.students (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_students_portal ON manfi.students (portal_key)",
+            "CREATE INDEX IF NOT EXISTS idx_attendance_center ON manfi.attendance_records (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_homework_center ON manfi.homework_records (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_tests_center ON manfi.assessment_tests (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_attempts_center ON manfi.test_attempts (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_payments_center ON manfi.payment_records (center_id)",
+            "CREATE INDEX IF NOT EXISTS idx_notifications_center ON manfi.notification_records (center_id)"
         )
     }
 }
