@@ -94,8 +94,10 @@ jobs:
             echo "version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
           else
             echo "tag=" >> "$GITHUB_OUTPUT"
-            echo "version_name=1.0" >> "$GITHUB_OUTPUT"
-            echo "version_code=1" >> "$GITHUB_OUTPUT"
+            PATCH=${GITHUB_RUN_NUMBER}
+            echo "tag=v1.0.${PATCH}" >> "$GITHUB_OUTPUT"
+            echo "version_name=1.0.${PATCH}" >> "$GITHUB_OUTPUT"
+            echo "version_code=$((10000 + PATCH))" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Gradle 9.3.1
