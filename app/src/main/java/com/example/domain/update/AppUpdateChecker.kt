@@ -106,6 +106,24 @@ object AppUpdateChecker {
         )
     }
 
+
+    suspend fun checkRenderLatestRelease(currentCode: Int, currentName: String): Result<AppUpdateInfo> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url("https://talim-nazorati-api-sjj5.onrender.com/app/update").header("Accept", "application/json").header("User-Agent", "TalimNazorati-Android").build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IllegalStateException("Render yangilanish serveri javob bermadi: " + response.code))
+                val json = JSONObject(response.body?.string().orEmpty())
+                val code = json.optInt("latestVersionCode", currentCode)
+                val name = json.optString("latestVersionName", currentName)
+                val url = json.optString("downloadUrl", "")
+                val notes = json.optString("releaseNotes", "Yangi versiya tayyor.")
+                val newer = code > currentCode || compareSemanticVersions(name, currentName) > 0
+                if (newer && !isSafeHttpsUrl(url)) return@withContext Result.failure(IllegalStateException("APK havolasi noto'g'ri"))
+                Result.success(AppUpdateInfo(newer, currentCode, currentName, code, name, url, notes, "Render — Ta'lim Nazorati"))
+            }
+        } catch (e: Exception) { Result.failure(IllegalStateException(e.localizedMessage ?: "Render yangilanishini tekshirib bo'lmadi")) }
+    }
+
     suspend fun checkGithubLatestRelease(
         repoInput: String,
         currentCode: Int,
