@@ -132,7 +132,7 @@ jobs:
           RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
           TAG="${TAG:-v1.0.${GITHUB_RUN_NUMBER}}"
-          NOTES="${RELEASE_NOTES:-Ta'lim Nazorati $TAG yangilanishi.}"
+          NOTES="${RELEASE_NOTES:-Talim Nazorati ${TAG} yangilanishi.}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" talim-nazorati.apk --clobber
           else
